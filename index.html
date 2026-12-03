@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Paint Quest: Street to General</title>
+<style>
+body{margin:0;overflow:hidden;background:#111;color:#fff;font:16px/1.4 system-ui,sans-serif;user-select:none;-webkit-user-select:none}
+#c{position:fixed;inset:0;width:100%;height:100%;touch-action:none}
+#m{position:fixed;inset:0;display:flex;overflow:auto;background:#0009}
+#b{margin:auto;max-width:340px;padding:18px;text-align:center;background:#2a2150;border:3px solid #fd4;border-radius:18px}
+h2{color:#fd4;margin:0 0 8px}
+button{font:bold 18px system-ui;padding:12px 26px;border:0;border-radius:12px;background:#ff4fa3;color:#fff}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas><div id="m"><div id="b"></div></div>
+<script>
+const c=document.getElementById('c');let x=c.getContext('2d');const M=document.getElementById('m'),B=document.getElementById('b'),R=Math.random;
+const T=40,COLS=18,ROWS=44,PINK="#ff4fa3";
+let gunk,W,H,Z,st="menu",P,map,paint,foes,shots,bits,totems,chest,boss,gate,msg,msgT,t=0,last=0;
+const sticks={},keys={};let mouse=null;
+function size(){const q=devicePixelRatio||1;W=innerWidth;H=innerHeight;Z=Math.max(.7,Math.min(1.4,Math.min(W,H)/420));c.width=W*q;c.height=H*q;x.setTransform(q,0,0,q,0,0)}
+onresize=size;size();
+function menu(h,...btns){st="menu";B.innerHTML=h+"<br>";for(let i=0;i<btns.length;i+=2){const e=document.createElement('button');e.style.margin="4px";e.append(btns[i]);e.onclick=btns[i+1];B.append(e)}M.style.display="flex";for(const k in sticks)delete sticks[k]}
+// name, rank earned, ground A, ground B, water, wall dark, wall light, enemy kind, boss name, boss colour
+const LV=[
+["Paint Village","Private","#79c75a","#80ce60","#3aa7e0","#6b5a48","#9a856a",0,"King Grump","#55506a"],
+["Mushroom Woods","Corporal","#4f9b63","#56a56a","#3d8f9c","#5b3b2e","#c4564a",1,"Bat Baron","#5a3d78"],
+["Sandy Ruins","Sergeant","#e3c578","#e8cc83","#37b8b0","#9c7440","#cfa660",2,"Shell Pharaoh","#8a7a2e"],
+["Frosty Peaks","Staff Sergeant","#dcebf5","#e6f2fa","#5b9bd5","#6f8fb0","#b9d6ee",0,"Frost Grump","#4a86b0"],
+["Crystal Cave","Lieutenant","#46405e","#4d4768","#8a4fd0","#2b2540","#7fd6d0",1,"Cave Queen","#7a2f6a"],
+["Pirate Docks","Captain","#b88a58","#c09361","#1f6f9f","#5a3d25","#8a6238",2,"Captain Clam","#2f6a70"],
+["Lava Lands","Major","#6a4a45","#73524c","#ff7a1f","#2f2222","#5c3a34",0,"Magma Grump","#a8331f"],
+["Sky Islands","Colonel","#a8e08a","#b2e894","#cdeeff","#8d9bc4","#ffffff",1,"Storm Wing","#37456e"],
+["Haunted Fort","Brigadier","#5d6b55","#64735c","#3b4a63","#34343f","#6c6c7c",2,"Iron Shell","#3a3a46"],
+["Shadow Castle","General","#4b3a55","#53415e","#a8235a","#231a2c","#76608a",0,"The Colour Thief","#1d1626"]];
+const HEROES=[["Fox Scout","#f08a2c"],["Ninja","#2d3352"],["Robo","#9fb4c8"],["Knight","#c9ccd6"]];
+let lv=0,hero=0,open=0;try{open=Math.min(9,+localStorage.paintStage||0)}catch(e){}
+function drawHero(h,X,Y,a,w){const col=HEROES[h][1],tri=(p,c)=>{x.fillStyle=c;x.beginPath();p.forEach(([i,j],n)=>n?x.lineTo(X+i,Y+j):x.moveTo(X+i,Y+j));x.fill()};
+ const up=Math.sin(a)<-.5,gunDraw=()=>{x.strokeStyle=GUNS[gun][7];x.lineWidth=[9,13,15,6][gun];x.lineCap="round";x.beginPath();x.moveTo(X,Y+3);x.lineTo(X+Math.cos(a)*24,Y+3+Math.sin(a)*24);x.stroke();dot(X+Math.cos(a)*24,Y+3+Math.sin(a)*24,6,PINK)};
+ shadow(X,Y+17,16);if(up)gunDraw();box(X-11,Y+9-Math.max(0,w),9,11,"#2a2a33",4);box(X+2,Y+9-Math.max(0,-w),9,11,"#2a2a33",4);
+ if(h==0){dot(X-17,Y+4,9,col);dot(X-22,Y,6,"#fff")}if(h==1)tri([[-10,-18],[-30,-8+w],[-12,-10]],"#e33");if(h==3)tri([[-13,-4],[13,-4],[18,15],[-18,15]],"#c8303a");
+ box(X-12,Y-4,24,18,h==0?"#2f9e6a":col,h==2?3:8);box(X-12,Y+7,24,4,"#222");
+ if(h==0){tri([[-17,-22],[-14,-42],[-3,-30]],col);tri([[17,-22],[14,-42],[3,-30]],col);dot(X,Y-17,16,col);dot(X,Y-11,9,"#fff");eyes(X,Y-20,4.5);dot(X,Y-11,3,"#222")}
+ if(h==1){dot(X,Y-17,16,col);box(X-13,Y-24,26,11,"#e8a87c",5);box(X-16,Y-30,32,5,"#e33",2);eyes(X,Y-19,4)}
+ if(h==2){box(X-17,Y-32,34,28,col,6);box(X-13,Y-26,26,13,"#14202c",5);dot(X-6,Y-20,3.5,"#5ff");dot(X+6,Y-20,3.5,"#5ff");box(X-1,Y-42,2,10,"#555");dot(X,Y-43,4,"#fd4")}
+ if(h==3){dot(X,Y-18,16,col);box(X-16,Y-19,32,13,col,3);box(X-11,Y-22,22,8,"#222",3);dot(X-5,Y-18,2,"#fff");dot(X+5,Y-18,2,"#fff");tri([[-3,-33],[3,-33],[14,-46],[-2,-43]],"#e33")}
+ for(let i=0;i<Math.max(0,lv-5);i++)dot(X-7+i*5,Y+2,2.2,"#fd4");
+ if(!up)gunDraw()}
+function title(){const list=[];HEROES.forEach(([n],h)=>{const v=document.createElement('canvas');v.width=v.height=80;const old=x;x=v.getContext('2d');const l=lv;lv=0;drawHero(h,40,52,.4,0);lv=l;x=old;
+  const d=document.createElement('div');d.append(v,document.createElement('br'),n);list.push(d,()=>{hero=h;stages()})});
+ menu("<h2>PAINT QUEST</h2>Splat colour back into 10 lands and rise to General.<br>Choose your hero:",...list)}
+function stages(){const l=[];for(let i=0;i<=open;i++)l.push(`${i+1}`,()=>brief(i));
+ menu("<h2>Choose a stage</h2>📱 Left thumb moves, right thumb paints.<br>💻 WASD and mouse. Keys 1–4 switch weapon.",...l,"Change hero",title)}
+function brief(i){lv=i;reset();menu(`<h2>Stage ${i+1}: ${LV[i][0]}</h2>Paint the 3 totems, then beat <b>${LV[i][8]}</b>.<p>Reward: <b>${LV[i][1]}</b></p>`,"Go!",start,"Back",stages)}
+function say(s){msg=s;msgT=4}
+function beep(f,d=.07){try{beep.a=beep.a||new AudioContext;const a=beep.a,o=a.createOscillator(),g=a.createGain();o.frequency.value=f;g.gain.value=.05;g.gain.exponentialRampToValueAtTime(.001,a.currentTime+d);o.connect(g).connect(a.destination);o.start();o.stop(a.currentTime+d)}catch(e){}}
+const at=(i,j)=>i<0||j<0||i>=COLS||j>=ROWS?1:map[j][i];
+const solid=(X,Y,r=13)=>[[-r,-r],[r,-r],[-r,r],[r,r]].some(([a,b])=>{const i=(X+a)/T|0,j=(Y+b)/T|0,v=at(i,j);return v==1||v==2||v==3&&gate});
+const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
+const pos=(i,j,o)=>({x:i*T+T/2,y:j*T+T/2,...o});
+function foe(n){const k=n%4==3?(LV[lv][7]+1)%3:LV[lv][7],hp=[3,2,6][k]+(lv/4|0);return{kind:k,hp,r:[15,13,18][k],spit:n%3==2,cd:2}}
+function reset(){
+ map=[...Array(ROWS)].map((_,j)=>[...Array(COLS)].map((_,i)=>i==0||j==0||i==COLS-1||j==ROWS-1?1:0));
+ const rect=(i,j,w,h,v)=>{for(let b=j;b<j+h;b++)for(let a=i;a<i+w;a++)map[b][a]=v};
+ rect(1,13,16,1,1);rect(8,13,2,1,3);rect(1,34,16,1,1);rect(7,34,4,1,0);
+ let seed=lv*997+13;const rnd=n=>(seed=(seed*16807)%2147483647)%n;
+ const spots=[[[2,15],[15,15],[15,26]],[[15,15],[2,21],[8,31]],[[2,31],[8,15],[15,21]]][lv%3],chestAt=lv%2?[15,31]:[2,26];
+ for(let n=0;n<16+lv;n++){const w=1+rnd(3),h=w>1?1+rnd(2):1+rnd(3),i=1+rnd(16-w),j=n<3?36+rnd(5):15+rnd(17);rect(i,j,w,h,rnd(3)?1:2)}
+ for(let n=0;n<8;n++)map[2+rnd(10)][1+rnd(16)]=1;
+ for(const[i,j]of[...spots,chestAt,[8,40],[10,39],[8,36],[8,32],[8,15],[8,5],[8,11]])for(let b=-1;b<2;b++)for(let a=-1;a<2;a++)if(map[j+b][i+a]&&![0,13,34,ROWS-1].includes(j+b)&&i+a>0&&i+a<COLS-1)map[j+b][i+a]=0;
+ rect(8,14,2,20,0);rect(8,35,2,6,0);
+ for(const[i,j]of[...spots,chestAt])rect(Math.min(i,8),j,Math.abs(i-8)+1,1,0);
+ paint=map.map(r=>r.map(()=>0));
+ totems=spots.map(([i,j])=>pos(i,j));chest=pos(...chestAt,{open:0});gate=1;shots=[];bits=[];gunk=[];boss=null;
+ foes=[];for(let n=0,tries=0;n<6+lv&&tries<500;tries++){const i=1+rnd(16),j=15+rnd(17);if(!map[j][i]){foes.push(pos(i,j,foe(n++)));}}
+ P=pos(8.5,40,{hp:5,ink:100,cd:0,safe:0,face:-1.57,big:0});t=0;say(lv?`${LV[lv][0]}: find and paint the 3 totems!`:"Elder Pip: Paint the 3 stone totems to open the north gate.");msgT=6}
+function start(){st="play";M.style.display="none"}
+function splat(X,Y,r){for(let j=(Y-r)/T|0;j<=(Y+r)/T;j++)for(let i=(X-r)/T|0;i<=(X+r)/T;i++)if(!at(i,j)&&Math.hypot(i*T+20-X,j*T+20-Y)<r+14)paint[j][i]=1}
+function burst(X,Y,col,n=8){for(let i=0;i<n;i++)bits.push({x:X,y:Y,vx:R()*200-100,vy:R()*200-100,a:1,col})}
+// name, delay, paint cost, speed, flight time, damage, paint size, colour
+const GUNS=[["Splasher",.16,4,330,.55,1,22,"#ff4fa3"],["Roller",.12,2,170,.22,1,38,"#7a4fd0"],["Bomb",.8,20,260,.6,4,95,"#e8862c"],["Long Shot",.7,12,750,.6,3,16,"#2a8fd8"]];
+let gun=0;
+const bar=i=>({x:W/2-150+i*76,y:H-52,w:72,h:44});
+function fire(a){const[,cd,cost,v,life,dmg,size]=GUNS[gun];if(P.cd>0)return;if(P.ink<cost){if(msgT<=0)say("Out of paint! Stand still on pink paint to refill.");return}
+ P.cd=cd;P.ink-=cost;P.face=a;beep([600,250,150,1100][gun]+R()*60,.05);
+ for(const d of gun==0&&P.big?[-.22,0,.22]:gun==1?[-.5,0,.5]:[0])shots.push({x:P.x,y:P.y,vx:Math.cos(a+d)*v,vy:Math.sin(a+d)*v,life,dmg,size,kind:gun,done:new Set})}
+function damage(f,n){f.hp-=n;f.flash=.1;burst(f.x,f.y,PINK,4);if(f.hp<=0){burst(f.x,f.y,PINK,25);splat(f.x,f.y,f.r*3);beep(900,.15);if(R()<.35&&f!=boss)bits.push({x:f.x,y:f.y,heart:1,a:1})}}
+function light(q){if(q.lit)return;q.lit=1;burst(q.x,q.y,PINK,30);beep(660,.3);const n=totems.filter(q=>q.lit).length;
+ for(let k=0,made=0;k<40&&made<n+2;k++){const a=k*2.4,f={x:q.x+Math.cos(a)*(110+k*3),y:q.y+Math.sin(a)*(110+k*3),...foe(made),spit:made%3==1};if(f.x>T&&f.x<(COLS-1)*T&&f.y>T&&!solid(f.x,f.y,15)){foes.push(f);burst(f.x,f.y,"#666",14);made++}}
+ if(n==3){gate=0;say("The north gate is open! Something big is waiting...")}else say(`Totem ${n} of 3! AMBUSH!`)}
+function hurt(){if(P.safe>0)return;P.hp--;P.safe=1.4;beep(140,.3);burst(P.x,P.y,"#888");if(P.hp<=0)menu("<h2>Splatted by Grumps!</h2>Heroes always get back up.","Try again",()=>{reset();start()},"Stages",stages)}
+function step(d){t+=d;msgT-=d;P.cd-=d;P.safe-=d;
+ // movement: left stick or WASD
+ let mx=(keys.d||keys.arrowright?1:0)-(keys.a||keys.arrowleft?1:0),my=(keys.s||keys.arrowdown?1:0)-(keys.w||keys.arrowup?1:0),aim=null;
+ for(const s of Object.values(sticks)){const dx=s.x-s.ox,dy=s.y-s.oy,n=Math.hypot(dx,dy);
+  if(s.left){if(n>8){const k=Math.min(1,n/45)/n;mx=dx*k;my=dy*k}}
+  else aim=n>12?Math.atan2(dy,dx):nearest()}
+ if(mouse)aim=Math.atan2(mouse.y-(P.y-cam().y)*Z,mouse.x-(P.x-cam().x)*Z);
+ if(keys[" "])aim=nearest();
+ const on=paint[P.y/T|0][P.x/T|0],m=Math.max(1,Math.hypot(mx,my)),v=(on?190:130)*d;
+ mx/=m;my/=m;if(mx||my){if(!solid(P.x+mx*v,P.y))P.x+=mx*v;if(!solid(P.x,P.y+my*v))P.y+=my*v;if(aim==null)P.face=Math.atan2(my,mx)}
+ P.moving=mx||my;if(aim!=null)fire(aim);else P.ink=Math.min(100,P.ink+d*(on?(P.moving?30:70):6));
+ for(const s of shots){s.x+=s.vx*d;s.y+=s.vy*d;s.life-=d;if(s.kind==1)splat(s.x,s.y,20);
+  const all=()=>[...(boss?[boss]:[]),...foes].filter(f=>f.hp>0);
+  for(const f of all())if(s.life>0&&!s.done.has(f)&&dist(s,f)<f.r+(s.kind==1?20:7)){s.done.add(f);if(s.kind==2)s.life=0;else{damage(f,s.dmg);if(s.kind==0)s.life=0}}
+  for(const q of totems)if(s.life>0&&!q.lit&&dist(s,q)<24){light(q);s.life=0}
+  if(solid(s.x,s.y,3))s.life=0;
+  if(s.life<=0){splat(s.x,s.y,s.size);if(s.kind==2){beep(80,.35);burst(s.x,s.y,PINK,40);for(const f of all())if(dist(s,f)<s.size)damage(f,s.dmg);for(const q of totems)if(dist(s,q)<s.size)light(q)}}}
+ shots=shots.filter(s=>s.life>0);
+ for(const f of foes){const n=dist(f,P);f.flash-=d;if(n<260){const k=(paint[f.y/T|0][f.x/T|0]?.5:1)*[75,105,55][f.kind]*(1+lv*.025)*d/n,a=(P.x-f.x)*k,b=(P.y-f.y)*k;if(!solid(f.x+a,f.y))f.x+=a;if(!solid(f.x,f.y+b))f.y+=b}if(n<27)hurt();
+  if(f.spit&&n<270&&(f.cd-=d)<=0){f.cd=2.2;const a=Math.atan2(P.y-f.y,P.x-f.x);gunk.push({x:f.x,y:f.y,vx:Math.cos(a)*160,vy:Math.sin(a)*160,life:1.8});beep(200)}}
+ for(const g of gunk){g.x+=g.vx*d;g.y+=g.vy*d;g.life-=d;if(dist(g,P)<18){g.life=0;hurt()}if(solid(g.x,g.y,3))g.life=0;if(g.life<=0){burst(g.x,g.y,"#666");const i=g.x/T|0,j=g.y/T|0;if(!at(i,j))paint[j][i]=0}}
+ gunk=gunk.filter(g=>g.life>0);
+ foes=foes.filter(f=>f.hp>0);
+ if(!chest.open&&dist(chest,P)<34){chest.open=1;P.big=1;P.hp=5;beep(1000,.4);say("You found the TRIPLE SPLASHER! Three shots at once, and hearts restored.")}
+ if(!boss&&!gate&&P.y<12*T){boss=pos(8.5,5,{hp:45+lv*9,max:45+lv*9,r:48,vx:0,vy:0,wait:2});gate=1;say(`${LV[lv][8].toUpperCase()}! Dodge the charge, then splat!`)}
+ if(boss){boss.flash-=d;boss.wait-=d;
+  if(boss.wait<=0){const a=Math.atan2(P.y-boss.y,P.x-boss.x);boss.vx=Math.cos(a)*(230+lv*8);boss.vy=Math.sin(a)*(230+lv*8);boss.wait=2.6-lv*.06;
+   if(lv>2)for(let i=0;i<4+lv/2;i++){const q=i*6.28/(4+(lv/2|0));gunk.push({x:boss.x,y:boss.y,vx:Math.cos(q)*130,vy:Math.sin(q)*130,life:1.6})};beep(90,.4)}
+  if(boss.wait>.5&&boss.wait<1.7)boss.vx=boss.vy=0;
+  if(boss.wait>=1.7){if(solid(boss.x+boss.vx*d,boss.y,30))boss.vx=0;if(solid(boss.x,boss.y+boss.vy*d,30))boss.vy=0;boss.x+=boss.vx*d;boss.y+=boss.vy*d}
+  if(dist(boss,P)<boss.r+10)hurt();
+  if(boss.hp<=0&&st=="play"){open=Math.max(open,Math.min(9,lv+1));try{localStorage.paintStage=open}catch(e){}
+   menu(`<h2>${lv<9?"STAGE CLEAR!":"⭐ GENERAL! ⭐"}</h2>${LV[lv][8]} is splatted. You are now ${lv<9?"a":"the"} <b>${LV[lv][1]}</b>!<p>Time: ${t|0} seconds</p>`,lv<9?"Next stage":"Play again",lv<9?()=>brief(lv+1):title,"Stages",stages)}}
+ for(const b of bits){if(b.heart){if(dist(b,P)<28){b.a=0;P.hp=Math.min(5,P.hp+1);beep(800,.2)}}else{b.x+=b.vx*d;b.y+=b.vy*d;b.a-=d*2}}
+ bits=bits.filter(b=>b.a>0)}
+function nearest(){const list=[...foes,...(boss?[boss]:[]),...totems.filter(q=>!q.lit)].filter(f=>dist(f,P)<(gun==3?420:220)).sort((a,b)=>dist(a,P)-dist(b,P));return list[0]?Math.atan2(list[0].y-P.y,list[0].x-P.x):P.face}
+function cam(){const w=W/Z,h=H/Z,fit=(p,v,max)=>v>max?(max-v)/2:Math.max(0,Math.min(max-v,p-v/2));return{x:fit(P.x,w,COLS*T),y:fit(P.y,h,ROWS*T)}}
+const dot=(X,Y,r,col)=>{x.fillStyle=col;x.beginPath();x.arc(X,Y,r,0,7);x.fill()};
+const box=(X,Y,w,h,col,r=0)=>{x.fillStyle=col;x.beginPath();x.roundRect(X,Y,w,h,r);x.fill()};
+const shadow=(X,Y,r)=>{x.fillStyle="#0004";x.beginPath();x.ellipse(X,Y,r,r*.4,0,0,7);x.fill()};
+const eyes=(X,Y,s,angry)=>{for(const d of[-1,1]){dot(X+d*s,Y,s*.75,"#fff");dot(X+d*s,Y+1,s*.38,"#123");if(angry){x.strokeStyle="#123";x.lineWidth=s*.3;x.beginPath();x.moveTo(X+d*s*1.8,Y-s*1.3);x.lineTo(X+d*s*.3,Y-s*.6);x.stroke()}}};
+function grump(f,col){const X=f.x,r=f.r,k=f.kind||0,fl=f.flash>0,c1=fl?PINK:col,Y=f.y-Math.sin(t*7+X)*r*.08;
+ const tri=(a,b,c2,d,e,g,q)=>{x.fillStyle=q;x.beginPath();x.moveTo(X+a*r,Y+b*r);x.lineTo(X+c2*r,Y+d*r);x.lineTo(X+e*r,Y+g*r);x.fill()};
+ shadow(X,f.y+r*.85,r);
+ if(k==1){const w=Math.sin(t*14+X)*.5;for(const d of[-1,1]){tri(d*.5,0,d*2,-.8+w,d*1.6,.5+w,c1);tri(d*.2,-.7,d*.8,-1.5,d*.8,-.4,c1)}dot(X,Y,r,c1);tri(-.3,.35,-.1,.7,0,.35,"#fff");tri(.3,.35,.1,.7,0,.35,"#fff")}
+ else if(k==2){for(const d of[-1,1]){dot(X+d*r,Y+r*.6,r*.35,"#c9b27a");dot(X+d*r*.5,Y+r*.8,r*.3,"#c9b27a")}dot(X,Y-r*.1,r,c1);for(const[a,b]of[[0,-.75],[-.55,-.4],[.55,-.4]])dot(X+a*r,Y+b*r,r*.22,"#fff4");dot(X,Y+r*.4,r*.6,fl?PINK:"#c9b27a")}
+ else{dot(X,Y,r,c1);for(let i=-2;i<3;i++)dot(X+i*r*.4,Y+r*.7,r*.28,c1)}
+ eyes(X,k==2?Y+r*.3:Y-r*.15,r*(k==2?.2:.28),1)}
+function draw(){box(0,0,W,H,"#1b1730");if(!P)return;const k=cam();const L=LV[lv];x.save();x.scale(Z,Z);x.translate(-k.x,-k.y);
+ for(let j=Math.max(0,k.y/T|0);j<Math.min(ROWS,(k.y+H/Z)/T+1);j++)for(let i=0;i<COLS;i++){const X=i*T,Y=j*T,v=map[j][i],h=(i*7+j*13)%11;
+  box(X,Y,T+1,T+1,L[2+(i+j)%2]);if(j<13)box(X,Y,T+1,T+1,"#0003");
+  if(!v&&h<2){dot(X+12,Y+14,3,"#fff8");dot(X+27,Y+29,2,"#0003")}
+  if(paint[j][i]){dot(X+20,Y+20,25,PINK);dot(X+8+h*2,Y+10,5,"#ff86c0")}}
+ for(let j=0;j<ROWS;j++)for(let i=0;i<COLS;i++){const X=i*T,Y=j*T,v=map[j][i];
+  if(v==1){box(X,Y,T,T,L[5],6);box(X+3,Y+2,T-6,T-12,L[6],6)}
+  if(v==2){box(X,Y,T+1,T+1,L[4]);box(X+6+Math.sin(t*2+i+j)*4,Y+18,18,3,"#bdeaff",2)}
+  if(v==3&&gate){box(X,Y,T,T,"#4a2f1c");for(let n=0;n<3;n++)box(X+5+n*13,Y+3,6,T-6,"#c9a227",3)}}
+ for(const q of totems){shadow(q.x,q.y+18,18);box(q.x-13,q.y-28,26,46,q.lit?PINK:"#aaa7b5",8);eyes(q.x,q.y-12,5)}
+ shadow(chest.x,chest.y+14,18);box(chest.x-17,chest.y-12,34,26,"#a8672f",5);box(chest.x-17,chest.y-(chest.open?24:12),34,10,"#c98a45",4);box(chest.x-4,chest.y-4,8,9,"#fd4",2);
+ const e=pos(10,39);if(!lv){shadow(e.x,e.y+16,14);box(e.x-11,e.y-4,22,20,"#6a4fc4",8);dot(e.x,e.y-12,12,"#e8b48a");dot(e.x,e.y-4,8,"#eee");eyes(e.x,e.y-14,3.5)}
+ for(const f of foes)grump(f,f.spit?"#4d7a55":["#6d6a7a","#6b4a8c","#8a6a3a"][f.kind]);
+ for(const g of gunk){dot(g.x,g.y,9,"#3d3a45");dot(g.x-3,g.y-3,3,"#999")}
+ if(boss){boss.kind=LV[lv][7];grump(boss,boss.wait<.5?"#c33":LV[lv][9]);box(boss.x-24,boss.y-62,48,14,"#fd4");for(let i=0;i<3;i++)dot(boss.x-20+i*20,boss.y-64,6,"#fd4");box(boss.x-40,boss.y+54,80,8,"#0008",4);box(boss.x-40,boss.y+54,80*Math.max(0,boss.hp)/boss.max,8,PINK,4)}
+ if(P.safe<=0||t*10%2<1)drawHero(hero,P.x,P.y,P.face,P.moving?Math.sin(t*14)*4:0);
+ for(const s of shots)dot(s.x,s.y,[7,13,12,5][s.kind],PINK);
+ for(const b of bits){x.globalAlpha=Math.min(1,b.a);if(b.heart){x.font="24px system-ui";x.textAlign="center";x.fillStyle="#f33";x.fillText("♥",b.x,b.y)}else dot(b.x,b.y,5,b.col);x.globalAlpha=1}
+ x.restore();
+ x.font="26px system-ui";x.textAlign="left";x.fillStyle="#f45";x.fillText("♥".repeat(Math.max(0,P.hp)),12,32);
+ box(12,42,124,14,"#0008",7);box(14,44,1.2*Math.max(1,P.ink),10,PINK,5);
+ x.textAlign="right";x.font="bold 16px system-ui";x.fillStyle="#fff";x.fillText(`Totems ${totems.filter(q=>q.lit).length}/3`,W-12,30);
+ if(msgT>0){x.font="bold 15px system-ui";x.textAlign="center";const lines=[""];for(const w of msg.split(" ")){const l=lines[lines.length-1];if(x.measureText(l+w).width>Math.min(W-50,420))lines.push(w+" ");else lines[lines.length-1]=l+w+" "}
+  box(W/2-Math.min(W-20,460)/2,66,Math.min(W-20,460),lines.length*20+14,"#000b",10);x.fillStyle="#fff";lines.forEach((l,i)=>x.fillText(l,W/2,87+i*20))}
+ GUNS.forEach((g,i)=>{const b=bar(i);box(b.x,b.y,b.w,b.h,i==gun?"#fd4":"#000a",10);box(b.x+4,b.y+4,b.w-8,b.h-8,g[7],7);x.fillStyle="#fff";x.textAlign="center";x.font="bold 12px system-ui";x.fillText(g[0],b.x+b.w/2,b.y+27)});
+ for(const s of Object.values(sticks)){const dx=s.x-s.ox,dy=s.y-s.oy,n=Math.max(1,Math.hypot(dx,dy)/40);dot(s.ox,s.oy,46,"#fff3");dot(s.ox+dx/n,s.oy+dy/n,22,s.left?"#fff9":PINK)}}
+c.onpointerdown=e=>{if(st!="play")return;c.setPointerCapture(e.pointerId);const p={x:e.clientX,y:e.clientY};
+ for(let i=0;i<4;i++){const b=bar(i);if(p.x>=b.x&&p.x<b.x+b.w&&p.y>=b.y){gun=i;return}}
+ if(e.pointerType=="mouse")mouse=p;else sticks[e.pointerId]={...p,ox:p.x,oy:p.y,left:p.x<W/2}};
+c.onpointermove=e=>{const s=sticks[e.pointerId]||e.pointerType=="mouse"&&mouse;if(s){s.x=e.clientX;s.y=e.clientY}};
+c.onpointerup=c.onpointercancel=e=>{delete sticks[e.pointerId];if(e.pointerType=="mouse")mouse=null};
+onkeydown=e=>{keys[e.key.toLowerCase()]=1;if(e.key>="1"&&e.key<="4")gun=e.key-1};onkeyup=e=>keys[e.key.toLowerCase()]=0;
+onblur=()=>{for(const k in keys)keys[k]=0};
+function loop(n){const d=document.hidden?0:Math.min((n-last)/1000,.05);last=n;if(st=="play")step(d);draw();requestAnimationFrame(loop)}
+title();requestAnimationFrame(loop);
+</script>
+</body>
+</html>
